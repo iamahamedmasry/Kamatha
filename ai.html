@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌿 Kamatha – AI Plant Disease Detector</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&family=Nunito:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --leaf-1:#2ecc71; --leaf-2:#27ae60; --leaf-3:#a3e635; --accent:#22c55e; --warn:#ef4444; --ink:#064e3b; --card:#ffffff; --muted:#e8f5e9;
+      --bg-grad: linear-gradient(135deg, #b2f5ea 0%, #d1fae5 40%, #ecfccb 100%);
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:Poppins,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; background:var(--bg-grad); color:var(--ink);}
+    .hero{padding:48px 20px 24px; text-align:center; position:relative; overflow:hidden;}
+    .hero h1{font-weight:800; font-size:clamp(28px,4vw,40px); margin:0; color:#065f46}
+    .hero p{opacity:.85; margin:10px 0 0}
+    /* Floating leaves */
+    .leaf{position:absolute; width:22px; height:22px; background:radial-gradient(circle at 30% 30%, #fff6, transparent 60%), var(--leaf-1); border-radius:0 80% 10% 80%; transform: rotate(30deg); opacity:.25; filter: blur(.3px); animation:drift 16s linear infinite;}
+    .leaf.l2{background:var(--leaf-2)} .leaf.l3{background:var(--leaf-3)}
+    @keyframes drift{from{transform:translateY(-20vh) rotate(0)} to{transform:translateY(110vh) rotate(360deg)}}
+    .leaf:nth-child(1){left:5%; animation-duration:18s}
+    .leaf:nth-child(2){left:20%; animation-duration:22s}
+    .leaf:nth-child(3){left:35%; animation-duration:19s}
+    .leaf:nth-child(4){left:50%; animation-duration:21s}
+    .leaf:nth-child(5){left:65%; animation-duration:17s}
+    .leaf:nth-child(6){left:80%; animation-duration:23s}
+
+    .app{max-width:1100px; margin:0 auto; padding:24px;}
+    .grid{display:grid; gap:18px; grid-template-columns: repeat(auto-fit,minmax(290px,1fr));}
+
+    .card{background:var(--card); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.08); padding:20px;}
+    .card h3{margin:0 0 8px; font-weight:700}
+    .sub{opacity:.8; font-size:14px; margin-bottom:12px}
+
+    .stepper{display:flex; align-items:center; gap:12px; justify-content:center; margin:18px 0 8px}
+    .dot{width:12px; height:12px; border-radius:999px; background:#d1fae5; border:2px solid var(--accent); opacity:.5; transition:.25s}
+    .dot.active{opacity:1; transform:scale(1.2); background:var(--accent)}
+
+    .actions{display:flex; flex-wrap:wrap; gap:10px}
+    .btn{appearance:none; border:0; padding:12px 16px; border-radius:12px; font-weight:600; cursor:pointer; transition:.25s; display:inline-flex; align-items:center; gap:10px}
+    .btn-primary{background:linear-gradient(135deg, #22c55e, #16a34a); color:white; box-shadow:0 8px 20px #16a34a2a}
+    .btn-primary:hover{transform:translateY(-2px)}
+    .btn-ghost{background:#ecfccb; color:#14532d}
+    .btn-warn{background:linear-gradient(135deg,#f97316,#ef4444); color:white}
+
+    .media{display:grid; grid-template-columns:1fr; gap:12px}
+    .preview{background:var(--muted); border:2px dashed #86efac; border-radius:14px; padding:12px; display:grid; place-items:center; min-height:220px}
+    .preview img,.preview video, .preview canvas{max-width:100%; border-radius:10px}
+
+    .result{background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:14px}
+    .result .tag{display:inline-block; background:#dcfce7; color:#065f46; padding:6px 10px; border-radius:999px; font-weight:700; margin:4px 0}
+    .meter{height:10px; background:#ecfeff; border-radius:999px; overflow:hidden; margin-top:8px}
+    .meter>span{display:block; height:100%; background:linear-gradient(90deg,#22c55e,#84cc16); width:0}
+
+    .reco{display:grid; gap:12px}
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:10px 12px; border-radius:999px; background:#f5f3ff; color:#3730a3; font-weight:600}
+    .link{display:inline-flex; align-items:center; gap:8px; text-decoration:none; padding:10px 14px; border-radius:12px; background:#e0f2fe; color:#075985; font-weight:700}
+
+    /* Product strip */
+    .product-strip{display:flex; gap:12px; overflow:auto; padding-bottom:6px; scroll-snap-type:x mandatory}
+    .product-card{min-width:220px; scroll-snap-align:start; background:#ffffff; border:1px solid #e5efe6; border-radius:14px; padding:12px; box-shadow:0 8px 20px rgba(0,0,0,.06)}
+    .product-card img{width:100%; height:150px; object-fit:contain; background:#f8fafb; border-radius:10px}
+    .badge{display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:6px 10px; border-radius:999px; font-weight:700}
+    .badge.org{background:#dcfce7; color:#166534}
+    .badge.non{background:#ffe4e6; color:#9f1239}
+
+    footer{margin:28px auto 12px; text-align:center; color:#065f46; font-size:13px}
+    .note{font-size:12px; opacity:.75}
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div class="leaf l1"></div><div class="leaf l2"></div><div class="leaf l3"></div><div class="leaf l2"></div><div class="leaf l1"></div><div class="leaf l3"></div>
+    <h1>🌿 Kamatha – AI Plant Disease Detection</h1>
+    <p>Step 1: Upload or use camera → Step 2: Detect disease → Step 3: Get treatment or suggestions</p>
+    <div class="stepper" id="stepper"><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div>
+  </section>
+
+  <main class="app">
+    <div class="grid">
+      <!-- Step 1: Input -->
+      <section class="card">
+        <h3>Step 1 – Input</h3>
+        <p class="sub">Upload a leaf image or open your camera, then capture a clear photo.</p>
+        <div class="actions">
+          <label class="btn btn-primary" for="fileInput"><i class="bi bi-upload"></i> Upload Image</label>
+          <input id="fileInput" type="file" accept="image/*" style="display:none" />
+          <button id="openCam" class="btn btn-ghost"><i class="bi bi-camera-video"></i> Use Camera</button>
+          <button id="capture" class="btn btn-primary" disabled><i class="bi bi-camera"></i> Capture</button>
+          <button id="reset" class="btn btn-warn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+        </div>
+        <div class="media">
+          <div class="preview" id="preview">
+            <span>📷 Your image / camera preview will appear here</span>
+            <video id="video" playsinline style="display:none"></video>
+            <canvas id="snap" style="display:none"></canvas>
+            <img id="img" alt="preview" style="display:none" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: AI Result -->
+      <section class="card">
+        <h3>Step 2 – Detection</h3>
+        <p class="sub">Our model analyzes the leaf and predicts the most likely disease.</p>
+        <div class="result" id="resultBox">
+          <div><strong>Status:</strong> Waiting for image…</div>
+          <div class="meter"><span id="meterBar"></span></div>
+          <div class="tag" id="topLabel" style="display:none"></div>
+          <div id="advice" class="note"></div>
+          <div id="reupload" style="margin-top:8px"></div>
+        </div>
+      </section>
+
+      <!-- Step 3: Recommendations -->
+      <section class="card">
+        <h3>Step 3 – Recommendation</h3>
+        <p class="sub">If a matching product exists, we show the link with image. Otherwise we suggest best practices.</p>
+        <div class="reco" id="recoBox">
+          <span class="pill">🧪 Waiting for detection…</span>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <div>© Kamatha • Made with 🍃 for growers</div>
+      <div class="note">Tip: Use good lighting and a single leaf centered in the frame.</div>
+    </footer>
+  </main>
+
+  <!-- Tensorflow + Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <script>
+    // ======= MODEL CONFIG =======
+    const TM_URL = "https://teachablemachine.withgoogle.com/models/luqyJQUNT/";
+    const MODEL_URL = TM_URL + "model.json";
+    const META_URL  = TM_URL + "metadata.json";
+
+    // ======= KNOWLEDGE BASE (organic/non-organic + products) =======
+    // Use Amazon dp links you provided; images will be fetched automatically.
+    const KB = {
+      "Tomato Yellow Leaf Curl Virus": {
+        type: "Viral",
+        note: "No direct cure. Use resistant varieties and control whiteflies.",
+        organic: [
+          "Remove infected plants promptly.",
+          "Reflective mulch to deter whiteflies.",
+          "Neem/horticultural oil as repellent.",
+          "Keep weeds down around beds."
+        ],
+        nonOrganic: [
+          "Use labeled insecticides for whitefly control (check local regs)."
+        ],
+        products: [
+          { name: "Neem Oil", url: "https://www.amazon.com/dp/B00J5D6ZV6" }
+        ]
+      },
+      "Tomato Mosaic Virus": {
+        type: "Viral",
+        note: "No chemical cure. Prevention & sanitation are key.",
+        organic: [
+          "Plant resistant varieties.",
+          "Remove infected plants and sanitize tools."
+        ],
+        nonOrganic: [],
+        products: [] // none
+      },
+      "Target Spot": {
+        type: "Fungal",
+        note: "Chlorothalonil or copper fungicides can help.",
+        organic: [
+          "Neem oil 7–10 days.",
+          "Remove infected leaves; improve airflow."
+        ],
+        nonOrganic: ["Chlorothalonil applications per label."],
+        products: [
+          { name: "Bonide Captain Jack's Copper Fungicide", url: "https://www.amazon.com/dp/B000VX4L76" },
+          { name: "GardenTech Daconil (Chlorothalonil)", url: "https://www.amazon.com/dp/B00E5OJYXQ" }
+        ]
+      },
+      "Two-spotted Spider Mite": {
+        type: "Mites",
+        note: "Miticides or insecticidal soap/neem oil control mites.",
+        organic: [
+          "Neem oil on leaf undersides.",
+          "Insecticidal soap; raise humidity."
+        ],
+        nonOrganic: ["Use a labeled miticide if needed."],
+        products: [
+          { name: "Neem Oil", url: "https://www.amazon.com/dp/B00J5D6ZV6" },
+          { name: "Insecticidal Soap", url: "https://www.amazon.com/dp/B083Z3B7SX" }
+        ]
+      },
+      "Septoria Leaf Spot": {
+        type: "Fungal",
+        note: "Use sulfur/neem; avoid overhead watering.",
+        organic: [
+          "Remove infected leaves.",
+          "Sulfur fungicide or neem oil.",
+          "Water at soil level; crop rotation."
+        ],
+        nonOrganic: ["Chlorothalonil sprays per label."],
+        products: [
+          { name: "Bonide Sulfur Fungicide", url: "https://www.amazon.com/dp/B01EWZ5UAO" },
+          { name: "Neem Bliss 100% Cold Pressed Neem Oil", url: "https://www.amazon.com/dp/B00J5D6ZV6" },
+          { name: "GardenTech Daconil Fungicide", url: "https://www.amazon.com/dp/B00E5OJYXQ" }
+        ]
+      },
+      "Leaf Mold": {
+        type: "Fungal",
+        note: "Ventilation + remove infected leaves; greenhouse fungicides where labeled.",
+        organic: [
+          "Improve airflow; thin canopy.",
+          "Remove infected foliage."
+        ],
+        nonOrganic: ["Use labeled systemic fungicide in greenhouse if permitted."],
+        products: [
+          { name: "Neem Oil", url: "https://www.amazon.com/dp/B00J5D6ZV6" }
+        ]
+      },
+      "Late Blight": {
+        type: "Fungal-like",
+        note: "Preventive sprays (chlorothalonil/copper/Bordeaux) are important.",
+        organic: [
+          "Copper fungicide; remove infected plants.",
+          "Avoid overhead irrigation."
+        ],
+        nonOrganic: ["Chlorothalonil or other systemic fungicides."],
+        products: [
+          { name: "Bonide Captain Jack's Copper Fungicide", url: "https://www.amazon.com/dp/B000VX4L76" },
+          { name: "GardenTech Daconil (Chlorothalonil)", url: "https://www.amazon.com/dp/B00E5OJYXQ" }
+        ]
+      },
+      "Early Blight": {
+        type: "Fungal",
+        note: "Copper or Daconil; neem as preventive.",
+        organic: [
+          "Mulch to prevent splash.",
+          "Prune lower leaves; rotate crops."
+        ],
+        nonOrganic: ["Chlorothalonil sprays per label."],
+        products: [
+          { name: "Bonide Captain Jack's Copper Fungicide", url: "https://www.amazon.com/dp/B000VX4L76" },
+          { name: "GardenTech Daconil (Chlorothalonil)", url: "https://www.amazon.com/dp/B00E5OJYXQ" },
+          { name: "Neem Oil", url: "https://www.amazon.com/dp/B00J5D6ZV6" }
+        ]
+      },
+      "Bacterial Spot": {
+        type: "Bacterial",
+        note: "Copper-based bactericides can help; sanitation.",
+        organic: [
+          "Avoid working plants when wet.",
+          "Remove infected tissue; sanitize tools."
+        ],
+        nonOrganic: ["Copper-based bactericides per label."],
+        products: [
+          { name: "Bonide Captain Jack's Copper Fungicide", url: "https://www.amazon.com/dp/B000VX4L76" }
+        ]
+      }
+    };
+
+    // ======= UI Elements =======
+    const dots = [...document.querySelectorAll('#stepper .dot')];
+    const fileInput = document.getElementById('fileInput');
+    const openCam = document.getElementById('openCam');
+    const capture = document.getElementById('capture');
+    const resetBtn = document.getElementById('reset');
+    const preview = document.getElementById('preview');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('snap');
+    const img = document.getElementById('img');
+    const resultBox = document.getElementById('resultBox');
+    const topLabel = document.getElementById('topLabel');
+    const meterBar = document.getElementById('meterBar');
+    const advice = document.getElementById('advice');
+    const reupload = document.getElementById('reupload');
+    const recoBox = document.getElementById('recoBox');
+
+    let model, stream;
+
+    function setStep(i){ dots.forEach((d,idx)=>{ d.classList.toggle('active', idx<=i); }); }
+
+    async function initModel(){
+      if(!model){ model = await tmImage.load(MODEL_URL, META_URL); }
+    }
+
+    function showImage(el){
+      // hide others
+      video.style.display='none'; canvas.style.display='none'; img.style.display='block';
+      preview.querySelector('span')?.remove();
+      img.src = el instanceof HTMLImageElement ? el.src : el.toDataURL('image/png');
+      setStep(1);
+    }
+
+    // ======= Amazon image fetch (auto) =======
+    // Uses read-only mirror (r.jina.ai) to avoid CORS. Parses <meta property="og:image">.
+    async function fetchAmazonImage(dpUrl){
+      try{
+        const asinMatch = dpUrl.match(/\/dp\/([A-Z0-9]{8,12})/i);
+        if(!asinMatch) return null;
+        const asin = asinMatch[1];
+        const proxy = `https://r.jina.ai/http://www.amazon.com/dp/${asin}`;
+        const html = await (await fetch(proxy)).text();
+        const metaImg = html.match(/property="og:image"\s*content="([^"]+)"/i) || html.match(/name="og:image"\s*content="([^"]+)"/i);
+        if(metaImg && metaImg[1]) return metaImg[1];
+        // fallback: first m.media-amazon image
+        const m = html.match(/https:\/\/m\.media-amazon\.com\/images\/[^"' ]+\.jpg/);
+        return m ? m[0] : null;
+      }catch(e){
+        return null;
+      }
+    }
+
+    // Build product UI with auto images
+    async function buildProducts(products){
+      if(!products || !products.length){
+        return `<span class="pill" style="background:#fff7ed; color:#9a3412"><i class="bi bi-lightbulb"></i> No direct product. Follow cultural controls.</span>`;
+      }
+      const cards = await Promise.all(products.map(async (p)=>{
+        const imgUrl = await fetchAmazonImage(p.url);
+        const safeImg = imgUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+            <rect width="100%" height="100%" fill="#ecfccb"/>
+            <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="16" fill="#166534">Image unavailable</text>
+          </svg>`);
+        return `
+          <div class="product-card">
+            <img src="${safeImg}" alt="${p.name}" loading="lazy" />
+            <div style="font-weight:700; margin-top:8px">${p.name}</div>
+            <a class="link" href="${p.url}" target="_blank" rel="noopener">
+              <i class="bi bi-bag"></i> View on Amazon
+            </a>
+          </div>
+        `;
+      }));
+      return `<div class="product-strip">${cards.join("")}</div>`;
+    }
+
+    // ======= Prediction Flow =======
+    async function runPredict(sourceEl){
+      await initModel();
+      const preds = await model.predict(sourceEl);
+      preds.sort((a,b)=> b.probability - a.probability);
+      const top = preds[0];
+      const label = top.className; // Teachable Machine returns readable className
+
+      // Confidence meter
+      const pct = Math.round(top.probability*100);
+      meterBar.style.width = pct + '%';
+
+      if(pct < 60){
+        topLabel.style.display='none';
+        resultBox.querySelector('div').innerHTML = `<strong>Status:</strong> Low confidence (${pct}%). Please re-upload or capture a clearer image.`;
+        reupload.innerHTML = `<button class="btn btn-ghost" onclick="document.getElementById('fileInput').click()"><i class='bi bi-arrow-repeat'></i> Re-upload</button>`;
+        recoBox.innerHTML = `<span class='pill'>🧪 Need a clearer image to recommend products.</span>`;
+        setStep(1);
+        return;
+      }
+
+      // Display top label
+      topLabel.style.display='inline-block';
+      topLabel.textContent = label + ` • ${pct}%`;
+      resultBox.querySelector('div').innerHTML = `<strong>Status:</strong> Disease detected`;
+      advice.textContent = KB[label]?.note || '';
+      setStep(2);
+
+      // Build recommendation
+      const kb = KB[label];
+      if(!kb){
+        recoBox.innerHTML = `<span class='pill'>🤔 No recommendation data for: ${label}</span>`;
+        return;
+      }
+
+      // Organic + Non-organic badges
+      const orgList = (kb.organic||[]).map(i=>`<li>${i}</li>`).join("");
+      const nonList = (kb.nonOrganic||[]).map(i=>`<li>${i}</li>`).join("");
+
+      const productHTML = await buildProducts(kb.products||[]);
+
+      recoBox.innerHTML = `
+        <span class="pill">🌱 ${kb.type}</span>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center">
+          <span class="badge org"><i class="bi bi-leaf"></i> Organic controls</span>
+          ${nonList ? `<span class="badge non"><i class="bi bi-shield-check"></i> Non-organic</span>` : ""}
+        </div>
+
+        ${orgList ? `<ul style="margin:8px 0 12px 18px">${orgList}</ul>` : ""}
+
+        ${nonList ? `<details style="margin-bottom:12px"><summary style="cursor:pointer; font-weight:700">Non-organic (label-guided)</summary><ul style="margin:8px 0 0 18px">${nonList}</ul></details>` : ""}
+
+        <div style="margin:8px 0; font-weight:700">Recommended products:</div>
+        ${productHTML}
+      `;
+      setStep(2);
+    }
+
+    // File upload flow
+    fileInput.addEventListener('change', (e)=>{
+      const f = e.target.files?.[0]; if(!f) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        const im = new Image();
+        im.onload = ()=>{ img.src = reader.result; showImage(im); runPredict(im); };
+        im.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
+
+    // Camera flow
+    openCam.addEventListener('click', async()=>{
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+        video.srcObject = stream; video.style.display='block'; img.style.display='none'; canvas.style.display='none';
+        await video.play(); capture.disabled=false; setStep(0); preview.querySelector('span')?.remove();
+      }catch(err){ alert('Camera access denied/unavailable. Please upload an image.'); }
+    });
+
+    capture.addEventListener('click', ()=>{
+      if(!video.srcObject) return;
+      const {videoWidth:w, videoHeight:h} = video; canvas.width=w; canvas.height=h; const ctx = canvas.getContext('2d');
+      ctx.drawImage(video,0,0,w,h);
+      canvas.style.display='block'; video.style.display='none'; img.style.display='none';
+      showImage(canvas); runPredict(canvas);
+    });
+
+    // Reset
+    resetBtn.addEventListener('click', ()=>{
+      fileInput.value=''; img.src=''; img.style.display='none'; canvas.style.display='none';
+      if(stream){ stream.getTracks().forEach(t=>t.stop()); video.srcObject=null; }
+      video.style.display='none';
+      preview.innerHTML = "<span>📷 Your image / camera preview will appear here</span>";
+      resultBox.querySelector('div').innerHTML = '<strong>Status:</strong> Waiting for image…';
+      topLabel.style.display='none'; meterBar.style.width='0%'; advice.textContent=''; reupload.innerHTML='';
+      recoBox.innerHTML = "<span class='pill'>🧪 Waiting for detection…</span>";
+      setStep(0);
+    });
+
+    // init stepper
+    setStep(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Plant Disease Detector</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap');
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(to right, #e8f5e9, #f1f8e9);
+            color: #1b5e20;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .plant-container {
+            background-color: #ffffff;
+            padding: 35px 30px;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.15);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 25px;
+            background: #c8e6c9;
+            padding: 12px;
+            border-radius: 12px;
+            color: #1b5e20;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        .upload-label {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: inline-block;
+            color: #388e3c;
+        }
+
+        .file-input {
+            padding: 10px;
+            border-radius: 10px;
+            background-color: #e8f5e9;
+            border: 1px solid #c5e1a5;
+            color: #2e7d32;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-input:hover { background-color: #dcedc8; }
+
+        .image-preview img {
+            margin-top: 20px;
+            max-width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .image-preview img:hover { transform: scale(1.03); }
+
+        .results {
+            margin-top: 25px;
+            padding: 18px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.04);
+        }
+
+        .success { background-color: #d0f8ce; color: #2e7d32; }
+        .retry { background-color: #ffcdd2; color: #c62828; }
+
+        .reset-btn {
+            margin-top: 25px;
+            padding: 12px 25px;
+            background-color: #43a047;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .reset-btn:hover { background-color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="plant-container">
+        <h1>🌱 Smart Plant Disease Detector</h1>
+        <label for="imageUpload" class="upload-label">📤 Upload a Leaf Image</label>
+        <input type="file" id="imageUpload" accept="image/*" class="file-input" />
+        <div id="image-preview" class="image-preview"></div>
+        <div id="result-container" class="results"></div>
+        <button id="reset-btn" class="reset-btn">🔄 Reset</button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script>
+        const URL = "https://teachablemachine.withgoogle.com/models/luqyJQUNT/"; 
+        let model, labelContainer, maxPredictions;
+
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+            labelContainer = document.getElementById("result-container");
+            labelContainer.innerHTML = "";
+        }
+
+        async function predict(imageElement) {
+            const prediction = await model.predict(imageElement);
+            labelContainer.innerHTML = "";
+
+            prediction.sort((a, b) => b.probability - a.probability);
+            const topResult = prediction[0];
+            const prob = (topResult.probability * 100).toFixed(2);
+
+            const leafCategories = ["Healthy Leaf", "Infected Leaf"]; // Update with your trained leaf classes
+
+            const resultDiv = document.createElement("div");
+
+            if (leafCategories.includes(topResult.className) && prob == 100) {
+                resultDiv.textContent = `✅ Identified: ${topResult.className}`;
+                resultDiv.classList.add("success");
+            } else {
+                resultDiv.textContent = "⚠️ Please retry. Only leaf images are allowed!";
+                resultDiv.classList.add("retry");
+            }
+
+            labelContainer.appendChild(resultDiv);
+        }
+
+        document.getElementById("imageUpload").addEventListener("change", function (event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = function () {
+                        const preview = document.getElementById("image-preview");
+                        preview.innerHTML = "";
+                        preview.appendChild(img);
+                        predict(img);
+                    };
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById("reset-btn").addEventListener("click", function () {
+            document.getElementById("imageUpload").value = "";
+            document.getElementById("image-preview").innerHTML = "";
+            document.getElementById("result-container").innerHTML = "";
+        });
+
+        init();
+    </script>
+</body>
+</html>
